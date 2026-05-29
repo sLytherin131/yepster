@@ -1,0 +1,19 @@
+{
+  "name": "yepster-root",
+  "private": true,
+  "description": "Root tooling for Yepster (Firebase CLI via npx)",
+  "scripts": {
+    "firebase": "firebase",
+    "firebase:login": "firebase login",
+    "firebase:deploy:rules": "firebase deploy --only firestore:rules,firestore:indexes",
+    "firebase:deploy:functions": "npm run build --prefix functions && firebase deploy --only functions",
+    "firebase:deploy": "npm run build --prefix functions && firebase deploy --only firestore:rules,firestore:indexes,functions",
+    "emulators": "firebase emulators:start --only auth,firestore,functions",
+    "functions:build": "npm run build --prefix functions",
+    "functions:install": "npm install --prefix functions",
+    "setup:phase0": "npm run functions:install && npm run functions:build"
+  },
+  "devDependencies": {
+    "firebase-tools": "^13.29.1"
+  }
+}

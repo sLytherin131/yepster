@@ -1,0 +1,69 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isSelf(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isChatMember(chatId) {
+      return isSignedIn()
+        && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.memberIds;
+    }
+
+    match /users/{userId} {
+      allow read: if isSignedIn();
+      allow create, update: if isSelf(userId);
+      allow delete: if false;
+    }
+
+    match /usernames/{username} {
+      allow read: if true;
+      allow create: if isSignedIn()
+        && request.resource.data.userId == request.auth.uid
+        && !exists(/databases/$(database)/documents/usernames/$(username));
+      allow update, delete: if false;
+    }
+
+    match /chats/{chatId} {
+      allow read, update: if isSignedIn()
+        && request.auth.uid in resource.data.memberIds;
+      allow create: if isSignedIn();
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        allow read: if isChatMember(chatId);
+        allow create: if isChatMember(chatId)
+          && request.resource.data.senderId == request.auth.uid;
+        allow update, delete: if false;
+      }
+
+      match /keys/{keyId} {
+        allow read: if isChatMember(chatId);
+        // create: allow any signed-in user because during group creation
+        // the chat doc and keys are written in the same transaction,
+        // so isChatMember() can't find the parent chat doc yet.
+        allow create: if isSignedIn();
+        allow update: if isChatMember(chatId);
+        allow delete: if isChatMember(chatId);
+      }
+    }
+
+    match /bills/{billId} {
+      // `participantIds` denormalized from participants[].userId on write (Functions).
+      allow read: if isSignedIn() && (
+        request.auth.uid == resource.data.createdBy
+        || request.auth.uid in resource.data.participantIds
+      );
+      allow write: if false;
+    }
+
+    match /payments/{paymentId} {
+      allow read, write: if false;
+    }
+  }
+}
